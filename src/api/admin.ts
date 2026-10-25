@@ -125,7 +125,8 @@ export function useDeleteVideos(onSuccess?: () => void) {
 
 export function useDeleteRange() {
   return useApiMutation({
-    fn: (body: { start: number; end: number; uid?: number }) => post<{ deleted: number }>('/admin/videos/delete-range', body),
+    fn: (body: { start: number; end: number; filter: AdminVideoFilter; uid?: number }) =>
+      post<{ deleted: number }>('/admin/videos/delete-range', body),
     success: (d) => `已删除 ${d.deleted} 个稿件`,
     invalidate: videoDataKeys,
   })

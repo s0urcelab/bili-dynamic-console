@@ -112,6 +112,7 @@ export function VideosPage() {
     if (resetPage) next.delete('page')
     setParams(next)
     clearSelection()
+    if ('filter' in patch || 'uid' in patch) setCleanMarks([])
   }
 
   const visibleVids = videos.map((v) => v.vid)
@@ -284,7 +285,14 @@ export function VideosPage() {
         </div>
       </Card>
 
-      <CleanRangeFloat marks={cleanMarks} raised={selected.size > 0} onClear={() => setCleanMarks([])} />
+      <CleanRangeFloat
+        marks={cleanMarks}
+        filter={filter}
+        uid={uid ? Number(uid) : undefined}
+        upName={uid ? filterUpName : undefined}
+        raised={selected.size > 0}
+        onClear={() => setCleanMarks([])}
+      />
       <BulkBar
         vids={[...selected]}
         onClear={clearSelection}
@@ -547,11 +555,51 @@ function RowActions({
   )
 }
 
-function CleanRangeFloat({ marks, raised, onClear }: { marks: CleanMark[]; raised: boolean; onClear: () => void }) {
+function cleanScope(filter: AdminVideoFilter, upName?: string) {
+  const label = FILTERS.find((item) => item.value === filter)?.label
+  const owner = upName ? `UP 主「${upName}」的` : ''
+  if (filter === 'selected') {
+    return {
+      title: '按时间清理精选？',
+      description: (start: string, end: string) =>
+        `将删除 ${start} 至 ${end} 之间${owner}精选稿件，以及对应的本地和云盘文件。其他分类不会删除，此操作不可撤销。`,
+    }
+  }
+  if (filter === 'all' || !label) {
+    return {
+      title: '按时间清理？',
+      description: (start: string, end: string) =>
+        `将删除 ${start} 至 ${end} 之间${owner}所有未精选的稿件，以及对应的本地和云盘文件。精选稿件不会删除，此操作不可撤销。`,
+    }
+  }
+  return {
+    title: `按时间清理「${label}」？`,
+    description: (start: string, end: string) =>
+      `将删除 ${start} 至 ${end} 之间${owner}「${label}」中未精选的稿件，以及对应的本地和云盘文件。其他分类和精选稿件不会删除，此操作不可撤销。`,
+  }
+}
+
+function CleanRangeFloat({
+  marks,
+  filter,
+  uid,
+  upName,
+  raised,
+  onClear,
+}: {
+  marks: CleanMark[]
+  filter: AdminVideoFilter
+  uid?: number
+  upName?: string
+  raised: boolean
+  onClear: () => void
+}) {
   const [confirming, setConfirming] = useState(false)
   const deleteRange = useDeleteRange()
   const ready = marks.length === 2
   const [earlier, later] = ready ? [...marks].sort((a, b) => a.pdate - b.pdate) : []
+  const scope = cleanScope(filter, upName)
+  const filterLabel = FILTERS.find((item) => item.value === filter)?.label
 
   return (
     <>
@@ -563,6 +611,11 @@ function CleanRangeFloat({ marks, raised, onClear }: { marks: CleanMark[]; raise
         )}
         aria-hidden={!ready}
       >
+        {filter !== 'all' && filterLabel && (
+          <Badge variant="secondary" className="mr-1">
+            {filterLabel}
+          </Badge>
+        )}
         <span className="mr-2 text-sm tabular-nums">
           {earlier?.pdstr}
           <span className="px-1.5 text-muted-foreground">至</span>
@@ -580,12 +633,12 @@ function CleanRangeFloat({ marks, raised, onClear }: { marks: CleanMark[]; raise
         <ConfirmDialog
           open={confirming}
           onOpenChange={setConfirming}
-          title="按时间清理？"
-          description={`将删除 ${earlier.pdstr} 至 ${later.pdstr} 之间所有未精选的稿件，以及对应的本地和云盘文件。精选稿件不会删除，此操作不可撤销。`}
+          title={scope.title}
+          description={scope.description(earlier.pdstr, later.pdstr)}
           confirmText="确认清理"
           onConfirm={() =>
             deleteRange.mutate(
-              { start: earlier.pdate, end: later.pdate },
+              { start: earlier.pdate, end: later.pdate, filter, ...(uid ? { uid } : {}) },
               {
                 onSuccess: () => {
                   setConfirming(false)
