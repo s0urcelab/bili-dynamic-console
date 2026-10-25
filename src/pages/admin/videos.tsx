@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  CalendarRangeIcon,
   CheckCircle2Icon,
   CloudUploadIcon,
   ExternalLinkIcon,
   FileXIcon,
   Music2Icon,
+  Loader2Icon,
   PencilLineIcon,
   PlayIcon,
   RotateCcwIcon,
@@ -36,6 +38,7 @@ import { ImportDialog } from '@/components/import-video-dialog'
 import { EmptyState, ErrorState } from '@/components/states'
 import {
   useAdminVideos,
+  useDeleteRange,
   useDeleteVideos,
   useResetBgm,
   useRetryDownload,
@@ -48,7 +51,7 @@ import { durationText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { bgmState, canPreview, imgUrl, isAcfun, partOf, sourceLink, upOf } from '@/lib/video'
 import type { AdminVideoFilter, Stats, Video } from '@/types'
-import { DeleteRangeDialog, OwnerDialog, PreviewDialog } from '@/pages/admin/video-dialogs'
+import { OwnerDialog, PreviewDialog } from '@/pages/admin/video-dialogs'
 
 const FILTERS: { value: AdminVideoFilter; label: string; count?: (s: Stats) => number; danger?: boolean }[] = [
   { value: 'all', label: '全部', count: (s) => s.total },
@@ -61,6 +64,12 @@ const FILTERS: { value: AdminVideoFilter; label: string; count?: (s: Stats) => n
 ]
 
 const countOf = (s: Stats, dstatus: number) => s.by_dstatus.find((d) => d.dstatus === dstatus)?.count ?? 0
+
+type CleanMark = { vid: string; pdate: number; pdstr: string; title: string }
+
+function cleanMark(video: Video): CleanMark {
+  return { vid: video.vid, pdate: video.pdate, pdstr: video.pdstr, title: video.title }
+}
 
 const PAGE_SIZES = ['50', '100', '200']
 
@@ -81,6 +90,15 @@ export function VideosPage() {
   const [preview, setPreview] = useState<Video | null>(null)
   const [owner, setOwner] = useState<Video | null>(null)
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null)
+  const [cleanMarks, setCleanMarks] = useState<CleanMark[]>([])
+
+  const toggleClean = (video: Video) => {
+    setCleanMarks((current) => {
+      if (current.some((mark) => mark.vid === video.vid)) return current.filter((mark) => mark.vid !== video.vid)
+      const next = [...current, cleanMark(video)]
+      return next.length > 2 ? next.slice(1) : next
+    })
+  }
 
   const clearSelection = () => setSelected(new Set())
   const deleteVideos = useDeleteVideos(clearSelection)
@@ -117,7 +135,6 @@ export function VideosPage() {
           <p className="text-sm text-muted-foreground">关注列表投稿与手动导入的全部稿件</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <DeleteRangeDialog defaultUid={uid} />
           <ImportDialog />
         </div>
       </div>
@@ -237,6 +254,8 @@ export function VideosPage() {
                         onOwner={() => setOwner(v)}
                         onDelete={() => setPendingDelete([v.vid])}
                         onFilterUp={() => update({ uid: String(upOf(v).uid), keyword: null })}
+                        marked={cleanMarks.some((mark) => mark.vid === v.vid)}
+                        onToggleClean={() => toggleClean(v)}
                       />
                     ))}
               </TableBody>
@@ -265,6 +284,7 @@ export function VideosPage() {
         </div>
       </Card>
 
+      <CleanRangeFloat marks={cleanMarks} raised={selected.size > 0} onClear={() => setCleanMarks([])} />
       <BulkBar
         vids={[...selected]}
         onClear={clearSelection}
@@ -287,14 +307,16 @@ export function VideosPage() {
 type RowProps = {
   video: Video
   checked: boolean
+  marked: boolean
   onCheck: () => void
   onPreview: () => void
   onOwner: () => void
   onDelete: () => void
   onFilterUp: () => void
+  onToggleClean: () => void
 }
 
-function VideoRow({ video: v, checked, onCheck, onPreview, onOwner, onDelete, onFilterUp }: RowProps) {
+function VideoRow({ video: v, checked, marked, onCheck, onPreview, onOwner, onDelete, onFilterUp, onToggleClean }: RowProps) {
   const up = upOf(v)
   const p = partOf(v)
   const select = useSelectVideos()
@@ -303,7 +325,7 @@ function VideoRow({ video: v, checked, onCheck, onPreview, onOwner, onDelete, on
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <TableRow data-state={checked ? 'selected' : undefined} className="group">
+        <TableRow data-state={checked ? 'selected' : undefined} className={cn('group', marked && 'bg-primary/5 hover:bg-primary/10')}>
           <TableCell className="pl-4">
             <Checkbox checked={checked} onCheckedChange={onCheck} aria-label="选择" />
           </TableCell>
@@ -351,7 +373,12 @@ function VideoRow({ video: v, checked, onCheck, onPreview, onOwner, onDelete, on
               </Tooltip>
             </div>
           </TableCell>
-          <TableCell className="text-muted-foreground tabular-nums">{v.pdstr}</TableCell>
+          <TableCell className="text-muted-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              {v.pdstr}
+              {marked && <Badge variant="secondary">已标记</Badge>}
+            </span>
+          </TableCell>
           <TableCell>
             <div className="flex flex-col items-start gap-1">
               {v.dl_error ? (
@@ -390,7 +417,7 @@ function VideoRow({ video: v, checked, onCheck, onPreview, onOwner, onDelete, on
           </TableCell>
         </TableRow>
       </ContextMenuTrigger>
-      <RowActions video={v} onPreview={onPreview} onOwner={onOwner} onDelete={onDelete} />
+      <RowActions video={v} marked={marked} onPreview={onPreview} onOwner={onOwner} onDelete={onDelete} onToggleClean={onToggleClean} />
     </ContextMenu>
   )
 }
@@ -452,7 +479,21 @@ function BgmCell({ video }: { video: Video }) {
   )
 }
 
-function RowActions({ video, onPreview, onOwner, onDelete }: { video: Video; onPreview: () => void; onOwner: () => void; onDelete: () => void }) {
+function RowActions({
+  video,
+  marked,
+  onPreview,
+  onOwner,
+  onDelete,
+  onToggleClean,
+}: {
+  video: Video
+  marked: boolean
+  onPreview: () => void
+  onOwner: () => void
+  onDelete: () => void
+  onToggleClean: () => void
+}) {
   const select = useSelectVideos()
   const retryDownload = useRetryDownload()
   const retryUpload = useRetryUpload()
@@ -493,11 +534,69 @@ function RowActions({ video, onPreview, onOwner, onDelete }: { video: Video; onP
         修改归属 UP 主
       </ContextMenuItem>
       <ContextMenuSeparator />
+      <ContextMenuItem onClick={onToggleClean}>
+        <CalendarRangeIcon />
+        {marked ? '取消标记' : '标记时间'}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" onClick={onDelete}>
         <Trash2Icon />
         彻底删除
       </ContextMenuItem>
     </ContextMenuContent>
+  )
+}
+
+function CleanRangeFloat({ marks, raised, onClear }: { marks: CleanMark[]; raised: boolean; onClear: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const deleteRange = useDeleteRange()
+  const ready = marks.length === 2
+  const [earlier, later] = ready ? [...marks].sort((a, b) => a.pdate - b.pdate) : []
+
+  return (
+    <>
+      <div
+        className={cn(
+          'fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1 rounded-2xl border bg-popover p-1.5 pl-4 shadow-2xl transition-all duration-300',
+          raised ? 'bottom-24' : 'bottom-6',
+          ready ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-8 opacity-0',
+        )}
+        aria-hidden={!ready}
+      >
+        <span className="mr-2 text-sm tabular-nums">
+          {earlier?.pdstr}
+          <span className="px-1.5 text-muted-foreground">至</span>
+          {later?.pdstr}
+        </span>
+        <Button size="sm" variant="destructive" disabled={!ready || deleteRange.isPending} onClick={() => setConfirming(true)}>
+          {deleteRange.isPending ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
+          清理
+        </Button>
+        <Button size="icon-sm" variant="ghost" aria-label="取消标记" onClick={onClear}>
+          <XIcon />
+        </Button>
+      </div>
+      {earlier && later && (
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          title="按时间清理？"
+          description={`将删除 ${earlier.pdstr} 至 ${later.pdstr} 之间所有未精选的稿件，以及对应的本地和云盘文件。精选稿件不会删除，此操作不可撤销。`}
+          confirmText="确认清理"
+          onConfirm={() =>
+            deleteRange.mutate(
+              { start: earlier.pdate, end: later.pdate },
+              {
+                onSuccess: () => {
+                  setConfirming(false)
+                  onClear()
+                },
+              },
+            )
+          }
+        />
+      )}
+    </>
   )
 }
 

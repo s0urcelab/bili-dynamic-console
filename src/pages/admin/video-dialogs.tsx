@@ -1,120 +1,18 @@
 import { useState } from 'react'
-import { CalendarRangeIcon, Loader2Icon, TriangleAlertIcon } from 'lucide-react'
+import { TriangleAlertIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DStatusBadge } from '@/components/dstatus-badge'
 import { Spinner } from '@/components/states'
 import { VideoPlayer } from '@/components/video-player'
-import { useDeleteRange, useSetOwner, useUpSearch } from '@/api/admin'
-import { useUp, useUps, useVideoDetail } from '@/api/public'
+import { useSetOwner, useUpSearch } from '@/api/admin'
+import { useUps, useVideoDetail } from '@/api/public'
 import { useDebounced } from '@/hooks/use-debounced'
-import { toDatetimeLocal } from '@/lib/format'
 import { imgUrl, upOf } from '@/lib/video'
 import type { Up, Video } from '@/types'
-
-const ALL_UPS = 'all'
-
-export function DeleteRangeDialog({ defaultUid }: { defaultUid?: string | null }) {
-  const [open, setOpen] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
-  const [uid, setUid] = useState<string>(ALL_UPS)
-  const ups = useUps({ size: 50 }).data?.items ?? []
-  const defaultUp = useUp(open && defaultUid && !ups.some((u) => String(u.uid) === defaultUid) ? defaultUid : undefined).data
-  const options = defaultUp ? [defaultUp, ...ups] : ups
-  const deleteRange = useDeleteRange()
-
-  const startTs = start ? Math.floor(new Date(start).getTime() / 1000) : NaN
-  const endTs = end ? Math.floor(new Date(end).getTime() / 1000) + 59 : NaN
-  const valid = !Number.isNaN(startTs) && !Number.isNaN(endTs) && startTs <= endTs
-  const upName = uid === ALL_UPS ? '全部 UP 主' : (options.find((u) => String(u.uid) === uid)?.uname ?? `UID ${uid}`)
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o)
-        if (o) {
-          const now = Date.now()
-          setStart(toDatetimeLocal(now - 30 * 86400_000))
-          setEnd(toDatetimeLocal(now))
-          setUid(defaultUid ?? ALL_UPS)
-        }
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <CalendarRangeIcon />
-          按时间清理
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>按发布时间批量清理</DialogTitle>
-          <DialogDescription>删除区间内所有未精选的稿件及其本地、云盘文件。精选稿件不受影响。</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="range-start">开始</Label>
-              <Input id="range-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="range-end">结束</Label>
-              <Input id="range-end" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label>限定 UP 主（可选）</Label>
-            <Select value={uid} onValueChange={setUid}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_UPS}>全部 UP 主</SelectItem>
-                {defaultUid && !options.some((u) => String(u.uid) === defaultUid) && <SelectItem value={defaultUid}>UID {defaultUid}</SelectItem>}
-                {options.map((u) => (
-                  <SelectItem key={u.uid} value={String(u.uid)}>
-                    {u.uname}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {!valid && start && end && <p className="text-sm text-destructive">开始时间不能晚于结束时间</p>}
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">取消</Button>
-          </DialogClose>
-          <Button variant="destructive" disabled={!valid || deleteRange.isPending} onClick={() => setConfirming(true)}>
-            {deleteRange.isPending && <Loader2Icon className="animate-spin" />}
-            清理
-          </Button>
-        </DialogFooter>
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title="确认清理？"
-          description={`将删除 ${start.replace('T', ' ')} 至 ${end.replace('T', ' ')} 之间「${upName}」所有未精选的稿件及文件，不可撤销。`}
-          confirmText="确认清理"
-          onConfirm={() =>
-            deleteRange.mutate({ start: startTs, end: endTs, uid: uid === ALL_UPS ? undefined : Number(uid) }, { onSuccess: () => setOpen(false) })
-          }
-        />
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 export function OwnerDialog({ video, onOpenChange }: { video: Video | null; onOpenChange: (open: boolean) => void }) {
   const [search, setSearch] = useState('')
