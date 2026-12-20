@@ -98,6 +98,10 @@ export function TasksPage() {
   )
 }
 
+function errorFromLatestRun(task: Task) {
+  return !!task.last_error && (task.last_status === 'failed' || task.last_status === 'timeout')
+}
+
 function TaskCard({ task }: { task: Task }) {
   const Icon = ICON[task.name] ?? ClockIcon
   const toggle = useToggleTask()
@@ -151,7 +155,7 @@ function TaskCard({ task }: { task: Task }) {
             <dd className="font-medium">{task.last_summary ?? '—'}</dd>
           </div>
         </dl>
-        {task.last_error && (
+        {errorFromLatestRun(task) && (
           <div className="space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
             <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
               <TriangleAlertIcon className="size-3.5" />

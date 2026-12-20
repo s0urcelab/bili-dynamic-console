@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarClockIcon, CheckCircle2Icon, CookieIcon, CrownIcon, Loader2Icon, PackageIcon, RefreshCwIcon, ShieldAlertIcon, ShieldQuestionIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { CalendarClockIcon, CheckCircle2Icon, CookieIcon, CrownIcon, Loader2Icon, PackageIcon, RefreshCwIcon, ShieldAlertIcon, ShieldQuestionIcon, StarIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,10 +7,11 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ErrorState } from '@/components/states'
-import { useCheckCookie, useCheckpoint, useCookies, useDeleteCookie, useSaveCookie, useSetCheckpoint, useVersions } from '@/api/admin'
+import { useCheckCookie, useCheckpoint, useCookies, useDeleteCookie, useSaveCookie, useSetCheckpoint, useSetSettings, useSettings, useVersions } from '@/api/admin'
 import { formatDate, timeOf, toDatetimeLocal } from '@/lib/format'
 import type { CookieInfo } from '@/types'
 
@@ -53,8 +54,9 @@ export function SettingsPage() {
       <section className="space-y-4">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">系统</h2>
-          <p className="text-sm text-muted-foreground">动态抓取进度与依赖版本</p>
+          <p className="text-sm text-muted-foreground">抓取范围、动态截止时间与依赖版本</p>
         </div>
+        <OnlySpecialFollowCard />
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <CheckpointCard />
           <VersionsCard />
@@ -264,6 +266,40 @@ function UpdateCookieDialog({ info }: { info: CookieInfo }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function OnlySpecialFollowCard() {
+  const { data, isPending, isError, error, refetch } = useSettings()
+  const setSettings = useSetSettings()
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <StarIcon className="size-4 text-primary" />
+          仅特别关注
+        </CardTitle>
+        <CardDescription>开启后，获取动态只收录特别关注 UP 主，下载阶段默认也只自动下载这些 UP 主的稿件。精选、手动导入和手动重新下载仍会下载。下一轮任务即生效</CardDescription>
+        <CardAction>
+          {isPending ? (
+            <Skeleton className="h-5 w-8 rounded-full" />
+          ) : (
+            <Switch
+              checked={!!data?.only_special_follow}
+              disabled={isError || setSettings.isPending}
+              onCheckedChange={(only_special_follow) => setSettings.mutate({ only_special_follow })}
+              aria-label="仅特别关注"
+            />
+          )}
+        </CardAction>
+      </CardHeader>
+      {isError && (
+        <CardContent>
+          <ErrorState error={error} onRetry={() => refetch()} className="py-4" />
+        </CardContent>
+      )}
+    </Card>
   )
 }
 

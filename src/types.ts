@@ -122,6 +122,8 @@ export type CookieInfo = {
 
 export type Checkpoint = { timestamp: number; datetime: string }
 
+export type Settings = { only_special_follow: boolean }
+
 export type Storage = {
   local_bytes: number
   cloud: { used_bytes: number | null; total_bytes: number | null; error: string | null }

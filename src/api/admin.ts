@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { request, requestEnvelope } from '@/lib/api'
 import { useApiMutation } from '@/api/mutation'
-import type { AdminVideoFilter, AdminVideosPage, Checkpoint, CookieInfo, CookieKind, Stats, Storage, Task, TaskName, TasksResponse, Versions } from '@/types'
+import type { AdminVideoFilter, AdminVideosPage, Checkpoint, CookieInfo, CookieKind, Settings, Stats, Storage, Task, TaskName, TasksResponse, Versions } from '@/types'
 
 export const adminKeys = {
   videos: ['admin', 'videos'] as const,
@@ -11,6 +11,7 @@ export const adminKeys = {
   tasks: ['admin', 'tasks'] as const,
   cookies: ['admin', 'cookies'] as const,
   checkpoint: ['admin', 'checkpoint'] as const,
+  settings: ['admin', 'settings'] as const,
   versions: ['admin', 'versions'] as const,
 }
 
@@ -62,6 +63,10 @@ export function useCookies() {
 
 export function useCheckpoint() {
   return useQuery({ queryKey: adminKeys.checkpoint, queryFn: () => request<Checkpoint>('/admin/checkpoint') })
+}
+
+export function useSettings() {
+  return useQuery({ queryKey: adminKeys.settings, queryFn: () => request<Settings>('/admin/settings') })
 }
 
 export function useVersions() {
@@ -211,5 +216,13 @@ export function useSetCheckpoint() {
     fn: (timestamp: number) => request<Checkpoint>('/admin/checkpoint', { method: 'PUT', body: { timestamp } }),
     success: (d) => `截止时间已更新为 ${d.datetime}`,
     invalidate: [adminKeys.checkpoint],
+  })
+}
+
+export function useSetSettings() {
+  return useApiMutation({
+    fn: (body: Partial<Settings>) => request<Settings>('/admin/settings', { method: 'PUT', body }),
+    success: (d) => (d.only_special_follow ? '已开启仅特别关注' : '已关闭仅特别关注'),
+    invalidate: [adminKeys.settings],
   })
 }
