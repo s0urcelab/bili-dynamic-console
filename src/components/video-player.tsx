@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import Plyr from 'plyr'
 import { cn } from '@/lib/utils'
 
@@ -7,11 +7,21 @@ type Props = {
   poster?: string
   autoplay?: boolean
   className?: string
+  fit?: 'contain'
+  keyboardScope?: 'global' | 'page'
+  initialPositionMs?: number
+  onMedia?: (video: HTMLVideoElement, event: string) => void
 }
 
 /** Plyr 会改写 DOM（destroy 时还会替换 video 节点），所以 video 元素由 effect 自行创建，不交给 React 管理 */
-export function VideoPlayer({ src, poster, autoplay = false, className }: Props) {
+export function VideoPlayer({ src, poster, autoplay = false, className, fit, keyboardScope = 'global', initialPositionMs = 0, onMedia }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+
+  const notify = useEffectEvent((video: HTMLVideoElement, event: string) => onMedia?.(video, event))
+  const resume = useEffectEvent((video: HTMLVideoElement) => {
+    const seconds = initialPositionMs / 1000
+    if (seconds > 0 && seconds < video.duration) video.currentTime = seconds
+  })
 
   useEffect(() => {
     const container = containerRef.current!
@@ -24,20 +34,29 @@ export function VideoPlayer({ src, poster, autoplay = false, className }: Props)
 
     const player = new Plyr(video, {
       autoplay,
-      ratio: '16:9',
+      ...(fit ? {} : { ratio: '16:9' }),
       i18n: PLYR_ZH,
       controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume', 'settings', 'pip', 'fullscreen'],
       settings: ['speed', 'loop'],
       speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2] },
-      keyboard: { focused: true, global: true },
+      keyboard: { focused: keyboardScope === 'global', global: keyboardScope === 'global' },
     })
+    const controller = new AbortController()
+    for (const name of ['loadedmetadata', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'ended', 'error']) {
+      video.addEventListener(name, () => {
+        if (name === 'loadedmetadata') resume(video)
+        notify(video, name)
+      }, { signal: controller.signal })
+    }
     return () => {
+      controller.abort()
+      video.pause()
       player.destroy()
       container.replaceChildren()
     }
-  }, [src, poster, autoplay])
+  }, [src, poster, autoplay, fit, keyboardScope])
 
-  return <div ref={containerRef} className={cn('plyr-wrapper overflow-hidden bg-black', className)} />
+  return <div ref={containerRef} className={cn('plyr-wrapper overflow-hidden bg-black', fit && 'plyr-contain', className)} />
 }
 
 const PLYR_ZH = {

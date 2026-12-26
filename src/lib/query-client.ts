@@ -3,8 +3,9 @@ import { toast } from 'sonner'
 import { ApiError } from '@/lib/api'
 import { meKey } from '@/api/auth'
 
-function handleUnauthorized(error: unknown) {
+export function handleUnauthorized(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
+    queryClient.removeQueries({ queryKey: ['admin', 'recommendations'] })
     queryClient.setQueryData(meKey, { logged_in: false })
     return true
   }

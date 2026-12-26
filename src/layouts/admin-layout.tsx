@@ -1,5 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { WrenchIcon, FilmIcon, GaugeIcon, LogOutIcon, WorkflowIcon } from 'lucide-react'
+import { ClapperboardIcon, WrenchIcon, FilmIcon, GaugeIcon, LogOutIcon, WorkflowIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 const NAV = [
   { to: '/manage', label: '概览', icon: GaugeIcon, end: true },
   { to: '/manage/videos', label: '稿件管理', icon: FilmIcon },
+  { to: '/manage/recommendations', label: '短视频推荐', icon: ClapperboardIcon },
   { to: '/manage/tasks', label: '后台任务', icon: WorkflowIcon },
   { to: '/manage/settings', label: '设置', icon: WrenchIcon },
 ]
@@ -44,7 +45,8 @@ export function AdminLayout() {
 }
 
 function AdminShell() {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const pathname = location.pathname.replace('/admin/', '/manage/')
   const current = NAV.find((n) => (n.end ? pathname === n.to : pathname.startsWith(n.to)))
   const tasks = useTasks()
   const checkpoint = useCheckpoint()
@@ -75,7 +77,7 @@ function AdminShell() {
                 {NAV.map((item) => (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton asChild isActive={current?.to === item.to} tooltip={item.label}>
-                      <NavLink to={item.to} end={item.end}>
+                      <NavLink to={item.to} end={item.end} state={item.to === '/manage/recommendations' ? { startRecommendations: true } : undefined}>
                         <item.icon />
                         <span>{item.label}</span>
                       </NavLink>

@@ -91,7 +91,7 @@ export function useSelectVideos() {
   return useApiMutation({
     fn: ({ vids, selected }: { vids: string[]; selected: boolean }) => post<{ modified: number }>('/admin/videos/select', { vids, selected }),
     success: (d, v) => `已${v.selected ? '精选' : '取消精选'} ${d.modified} 个稿件`,
-    invalidate: videoDataKeys,
+    invalidate: [...videoDataKeys, ['admin', 'recommendations']],
   })
 }
 

@@ -17,6 +17,7 @@ const LoginPage = lazy(() => import('@/pages/login').then((m) => ({ default: m.L
 const AdminLayout = lazy(() => import('@/layouts/admin-layout').then((m) => ({ default: m.AdminLayout })))
 const DashboardPage = lazy(() => import('@/pages/admin/dashboard').then((m) => ({ default: m.DashboardPage })))
 const VideosPage = lazy(() => import('@/pages/admin/videos').then((m) => ({ default: m.VideosPage })))
+const RecommendationsPage = lazy(() => import('@/pages/admin/recommendations').then((m) => ({ default: m.RecommendationsPage })))
 const TasksPage = lazy(() => import('@/pages/admin/tasks').then((m) => ({ default: m.TasksPage })))
 const SettingsPage = lazy(() => import('@/pages/admin/settings').then((m) => ({ default: m.SettingsPage })))
 
@@ -42,9 +43,13 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="*" element={<NotFoundPage />} />
     </Route>
     <Route path="login" element={<LoginPage />} />
+    <Route path="admin" element={<AdminLayout />}>
+      <Route path="recommendations" element={<RecommendationsPage />} />
+    </Route>
     <Route path="manage" element={<AdminLayout />}>
       <Route index element={<DashboardPage />} />
       <Route path="videos" element={<VideosPage />} />
+      <Route path="recommendations" element={<RecommendationsPage />} />
       <Route path="tasks" element={<TasksPage />} />
       <Route path="settings" element={<SettingsPage />} />
     </Route>

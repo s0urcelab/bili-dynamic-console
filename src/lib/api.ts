@@ -1,4 +1,4 @@
-const BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '')
+export const BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number
@@ -15,10 +15,12 @@ type Params = Record<string, string | number | boolean | null | undefined>
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   params?: Params
+  signal?: AbortSignal
+  keepalive?: boolean
   body?: unknown
 }
 
-export async function requestEnvelope<T>(path: string, { method = 'GET', params, body }: RequestOptions = {}): Promise<Envelope<T>> {
+export async function requestEnvelope<T>(path: string, { method = 'GET', params, body, signal, keepalive }: RequestOptions = {}): Promise<Envelope<T>> {
   const url = new URL(BASE + path, window.location.origin)
   for (const [k, v] of Object.entries(params ?? {})) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
@@ -27,7 +29,7 @@ export async function requestEnvelope<T>(path: string, { method = 'GET', params,
   let res: Response
   try {
     res = await fetch(url, {
-      method,
+      method, signal, keepalive,
       credentials: 'include',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
